@@ -6,7 +6,7 @@ license = { file = "LICENSE" }
 dynamic = ["version"]
 requires-python = ">= 3.10"
 dependencies = [
-  "PyYAML==6.0.3",
+  "PyYAML==6.0.4",
   "keyring==25.7.0",
   "setuptools==84.2.1",    # neded for azure-devops to use 7.1 API
   "azure-devops==7.1.0b4",
