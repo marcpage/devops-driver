@@ -11,7 +11,7 @@ from devopsdriver.azdo import AzureObject
 from .run import Run
 
 
-class Pipeline(AzureObject):  # pylint: disable=too-few-public-methods
+class Pipeline(AzureObject[AzurePipeline]):  # pylint: disable=too-few-public-methods
     """Pipeline fields:
     folder ("\\")
     id (1)
@@ -26,7 +26,7 @@ class Pipeline(AzureObject):  # pylint: disable=too-few-public-methods
         self.project = project
         super().__init__(pipeline)
 
-    def get_runs(self):
+    def get_runs(self) -> list[Run]:
         """Gets the top 10,000 runs for this pipeline"""
         return [
             Run(self.client, self.project, self.raw, r)

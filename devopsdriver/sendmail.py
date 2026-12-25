@@ -44,8 +44,8 @@ def send_email(  # pylint: disable=too-many-locals
     subject: str,
     html_body: str,
     settings: Settings | None = None,
-    **image_data,
-):
+    **image_data: bytes,
+) -> None:
     """Sends an email with embedded images
 
     Args:

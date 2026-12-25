@@ -76,6 +76,7 @@ johndoe and janedoe share the same password, so you just need to update the `use
 """
 
 from __future__ import annotations
+from collections.abc import Callable
 from dataclasses import MISSING, fields, is_dataclass
 from json import load
 from os.path import dirname, basename, splitext, join
@@ -101,6 +102,8 @@ GET_PASSWORD = get_password  # pylint: disable=invalid-name
 SET_PASSWORD = set_password  # pylint: disable=invalid-name
 GET_PASS = os_getpass  # pylint: disable=invalid-name
 T = TypeVar("T")
+Loader = Callable[[str], dict[str, Any]]
+SearchInfo = tuple[str, str, str, Loader]  # extension, name, directory, loader
 
 
 def _is_instance_of_type(  # pylint: disable=too-many-branches, too-many-return-statements
@@ -161,7 +164,7 @@ def _is_instance_of_type(  # pylint: disable=too-many-branches, too-many-return-
         return False  # Covers unsupported runtime checks for some typing constructs
 
 
-def load_json(path: str) -> dict:
+def load_json(path: str) -> dict[str, Any]:
     """Load a dictionary from a JSON file
 
     Args:
@@ -172,13 +175,14 @@ def load_json(path: str) -> dict:
     """
     try:
         with open(path, "r", encoding="utf-8") as file:
-            return load(file)
+            contents: dict[str, Any] | None = load(file)
+            return contents or {}
 
     except FileNotFoundError:
         return {}
 
 
-def load_yaml(path: str) -> dict:
+def load_yaml(path: str) -> dict[str, Any]:
     """Load a dictionary from a JSON file
 
     Args:
@@ -189,7 +193,8 @@ def load_yaml(path: str) -> dict:
     """
     try:
         with open(path, "r", encoding="utf-8") as file:
-            return safe_load(file)
+            contents: dict[str, Any] | None = safe_load(file)
+            return contents or {}
 
     except FileNotFoundError:
         return {}
@@ -198,7 +203,11 @@ def load_yaml(path: str) -> dict:
 class Settings:
     """Settings object"""
 
-    FORMATS = ((".yml", load_yaml), (".yaml", load_yaml), (".json", load_json))
+    FORMATS: tuple[tuple[str, Loader], ...] = (
+        (".yml", load_yaml),
+        (".yaml", load_yaml),
+        (".json", load_json),
+    )
     DEFAULT_PREF_DIR = "Linux"
     PREF_DIR = {
         "Darwin": join(ENVIRON.get("HOME", ""), "Library", "Preferences"),
@@ -208,7 +217,11 @@ class Settings:
     ENV_VAR_PATTERN = regex(r"\${(\S+)}")
 
     def __init__(
-        self, file: str, *directories, shared_name: str | None = None, **settings
+        self,
+        file: str,
+        *directories: str,
+        shared_name: str | None = None,
+        **settings: Any,
     ):
         """Create a settings object using a file, directories to search, and settings overrides
 
@@ -220,21 +233,21 @@ class Settings:
             **settings (dict[str,str]): Keys you want to directly override in the code
         """
         self.overrides = settings
-        directories = [
+        search_dirs = [
             Settings.__preferences_dir(SHARED if shared_name is None else shared_name),
             dirname(file),
             *directories,
         ]
         search_info = Settings.__all_paths(
-            file, directories, SHARED if shared_name is None else shared_name
+            file, search_dirs, SHARED if shared_name is None else shared_name
         )
         self.search_files = [join(d, n + e) for e, n, d, _ in search_info]
         self.settings = Settings.__find_all_settings(search_info)
-        self.opts = {}
-        self.environ = {}
-        self.secrets = {}
+        self.opts: dict[str, str] = {}
+        self.environ: dict[str, str] = {}
+        self.secrets: dict[str, str] = {}
 
-    def __bypass(self, key: str, name: str | None, store: dict):
+    def __bypass(self, key: str, name: str | None, store: dict[str, str]) -> Settings:
         if name is None:
             for setting_key, store_name in self.settings.get(key, {}).items():
                 store[setting_key] = store_name
@@ -243,7 +256,7 @@ class Settings:
         store[key] = name
         return self
 
-    def key(self, key: str, name: str | None = None):
+    def key(self, key: str, name: str | None = None) -> Settings:
         """Sets a keychain name to map to a settings value.
 
         Args:
@@ -257,7 +270,7 @@ class Settings:
         """
         return self.__bypass(key, name, self.secrets)
 
-    def cli(self, key: str, name: str | None = None):
+    def cli(self, key: str, name: str | None = None) -> Settings:
         """Sets a command line switch to map to a settings value.
 
         Args:
@@ -271,7 +284,7 @@ class Settings:
         """
         return self.__bypass(key, name, self.opts)
 
-    def env(self, key: str, name: str | None = None):
+    def env(self, key: str, name: str | None = None) -> Settings:
         """Sets an environment variable to map to a settings value.
 
         Args:
@@ -325,7 +338,7 @@ class Settings:
         return "${" + key + "}"
 
     @staticmethod
-    def __patch(value):
+    def __patch(value: Any) -> Any:
         if isinstance(value, str):
             return Settings.ENV_VAR_PATTERN.sub(
                 lambda m: Settings.__patch_instance(m.group(1)), value
@@ -350,7 +363,7 @@ class Settings:
         secret_name = parts[1] if len(parts) == 2 else parts[0]
         return (service, secret_name)
 
-    def __lookup(self, key: str, check: bool, default=None):
+    def __lookup(self, key: str, check: bool, default: Any = None) -> Any:
         # Settings passed in override everything
         if key in self.overrides:
             return True if check else self.overrides[key]
@@ -386,7 +399,7 @@ class Settings:
 
         return Settings.__patch(level.get(keys[-1], default))
 
-    def get(self, key: str, default=None):
+    def get(self, key: str, default: Any = None) -> Any:
         """Dictionary-like get
 
         Args:
@@ -412,7 +425,7 @@ class Settings:
     def __contains__(self, key: str) -> bool:
         return self.has(key)
 
-    def __getitem__(self, key: str):
+    def __getitem__(self, key: str) -> Any:
         if not self.has(key):
             raise KeyError(key)
 
@@ -431,7 +444,7 @@ class Settings:
         return directory
 
     @staticmethod
-    def __merge(base: dict, new: dict):
+    def __merge(base: dict[str, Any], new: dict[str, Any]) -> None:
         """Add new information to an existing dictionary, if it doesn't already exist.
             If new has keys that base doesn't, they are added.
             If new has a key that base does and they both are dictionaries, they are merged.
@@ -449,7 +462,7 @@ class Settings:
                 Settings.__merge(base[key], new[key])
 
     @staticmethod
-    def __all_paths(file: str, directories: list[str], shared: str) -> list[tuple]:
+    def __all_paths(file: str, directories: list[str], shared: str) -> list[SearchInfo]:
         names = [splitext(basename(file))[0], shared]
         return [
             (e, n, d, f)
@@ -459,11 +472,10 @@ class Settings:
         ]
 
     @staticmethod
-    def __find_all_settings(search_info: list[tuple]) -> dict:
-        settings = {}
+    def __find_all_settings(search_info: list[SearchInfo]) -> dict[str, Any]:
+        settings: dict[str, Any] = {}
 
         for extension, name, directory, loader in search_info:
-            contents = loader(join(directory, name + extension))
-            Settings.__merge(settings, contents if contents else {})
+            Settings.__merge(settings, loader(join(directory, name + extension)))
 
         return settings

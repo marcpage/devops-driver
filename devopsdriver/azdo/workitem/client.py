@@ -7,6 +7,7 @@ from typing import TypeVar
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
+from azure.devops.v7_1.work_item_tracking import WorkItemTrackingClient
 from azure.devops.v7_1.work_item_tracking.models import Wiql as AzureWiql
 from azure.devops.v7_1.work_item_tracking.models import WorkItem as AzureWorkItem
 from azure.devops.v7_1.work_item_tracking.models import TeamContext
@@ -22,7 +23,7 @@ T = TypeVar("T")
 class Client:
     """Wraps work item client"""
 
-    def __init__(self, client):
+    def __init__(self, client: WorkItemTrackingClient):
         self.client = client
 
     def query(
@@ -116,7 +117,10 @@ class Client:
         expand: str | None = None,
     ) -> list[AzureWorkItem]:
         """Simple wrapper around get_revisions"""
-        return self.client.get_revisions(wi_id, project, top, skip, expand)
+        revisions: list[AzureWorkItem] = self.client.get_revisions(
+            wi_id, project, top, skip, expand
+        )
+        return revisions
 
     def find_ids(self, wiql: Wiql | str, top: int | None = None) -> list[int]:
         """Given a query, find the work item ids
@@ -139,7 +143,9 @@ class Client:
         # columns: list of name, reference_name, url
         return [i.id for i in found.work_items] if found.work_items else []
 
-    def find(self, wiql: Wiql | str, top: int | None = None) -> list[list[AzureObject]]:
+    def find(
+        self, wiql: Wiql | str, top: int | None = None
+    ) -> list[list[AzureObject[AzureWorkItem]]]:
         """Gets the full history of items found in a WIQL search
 
         Args:
@@ -147,7 +153,7 @@ class Client:
             top (int, optional): The number of work items to return. Defaults to None.
 
         Returns:
-            list[list[WorkItem]]: List of work items, each is a history of work items
+            list[list[AzureObject]]: List of work items, each is a history of work items
         """
         return [
             [AzureObject(e) for e in self.get_history(i)]

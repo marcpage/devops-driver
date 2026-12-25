@@ -5,7 +5,7 @@
 
 from datetime import datetime, timezone, timedelta
 from functools import total_ordering
-from typing import Any
+from typing import Any, overload
 
 
 @total_ordering
@@ -58,34 +58,40 @@ class Timestamp:
         return self.to_string()
 
     def __lt__(self, other: Any) -> bool:
-        match Timestamp.__comparison_type(other):
-            case 1:
-                return self.value < other.value
-            case 2:
-                return self.value < other
-            case _:
-                return NotImplemented
+        moment = Timestamp.__as_datetime(other)
+
+        if moment is None:
+            return NotImplemented
+
+        return self.value < moment
 
     def __eq__(self, other: Any) -> bool:
-        match Timestamp.__comparison_type(other):
-            case 1:
-                return self.value == other.value
-            case 2:
-                return self.value == other
-            case _:
-                return NotImplemented
+        moment = Timestamp.__as_datetime(other)
 
-    def __sub__(self, other: Any):
-        match Timestamp.__comparison_type(other):
-            case 1:
-                return self.value - other.value
-            case 2 | 3:
-                return self.value - other
-            case _:
-                return NotImplemented
+        if moment is None:
+            return NotImplemented
 
-    def __add__(self, other: Any):
-        if Timestamp.__comparison_type(other) != 3:
+        return self.value == moment
+
+    @overload
+    def __sub__(self, other: timedelta) -> datetime: ...
+
+    @overload
+    def __sub__(self, other: "Timestamp | datetime") -> timedelta: ...
+
+    def __sub__(self, other: Any) -> datetime | timedelta:
+        if isinstance(other, timedelta):
+            return self.value - other
+
+        moment = Timestamp.__as_datetime(other)
+
+        if moment is None:
+            return NotImplemented
+
+        return self.value - moment
+
+    def __add__(self, other: timedelta) -> "Timestamp":
+        if not isinstance(other, timedelta):
             return NotImplemented
 
         return Timestamp(self.value + other)
@@ -124,14 +130,9 @@ class Timestamp:
         ).replace(tzinfo=timezone.utc)
 
     @staticmethod
-    def __comparison_type(other: Any) -> int:
-        if isinstance(other, timedelta):
-            return 3
-
+    def __as_datetime(other: Any) -> datetime | None:
         if isinstance(other, datetime):
-            return 2
+            return other
 
-        if hasattr(other, "value") and isinstance(other.value, datetime):
-            return 1
-
-        return 0
+        value = getattr(other, "value", None)
+        return value if isinstance(value, datetime) else None

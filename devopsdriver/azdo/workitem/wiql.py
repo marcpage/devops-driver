@@ -20,6 +20,7 @@ ASOF '02-11-2020'
 """
 
 from datetime import datetime, date
+from typing import Union
 
 
 class Field:  # pylint: disable=too-few-public-methods
@@ -132,7 +133,7 @@ class Compare:  # pylint: disable=too-few-public-methods
         field: Field | str,
         value: Value | str | date | datetime | int | float,
         operator: str,
-        value_is_computed=False,
+        value_is_computed: bool = False,
     ):
         self.left = field if isinstance(field, Field) else Field(field)
         self.right = (
@@ -240,7 +241,7 @@ class GreaterThanOrEqual(Compare):  # pylint: disable=too-few-public-methods
 class Expression:  # pylint: disable=too-few-public-methods
     """Join several compares"""
 
-    def __init__(self, operator: str, *compares):
+    def __init__(self, operator: str, *compares: "Condition"):
         self.operator = operator
         self.expressions = compares
 
@@ -248,32 +249,36 @@ class Expression:  # pylint: disable=too-few-public-methods
         return f" {self.operator} ".join(str(e) for e in self.expressions)
 
 
+# anything that can be searched for in a WHERE clause
+Condition = Union[Compare, IsEmpty, IsNotEmpty, Expression]
+
+
 class And(Expression):  # pylint: disable=too-few-public-methods
     """Join compares via AND"""
 
-    def __init__(self, *compares: Compare | Expression):
+    def __init__(self, *compares: Condition):
         super().__init__("AND", *compares)
 
 
 class Or(Expression):  # pylint: disable=too-few-public-methods
     """join compares via OR"""
 
-    def __init__(self, *compares: Compare | Expression):
+    def __init__(self, *compares: Condition):
         super().__init__("OR", *compares)
 
 
 class Wiql:
     """Build a WIQL query"""
 
-    def __init__(self):
-        self.selected = [Field("Id")]
-        self.search = None
-        self.order = []
-        self.snapshot = None
+    def __init__(self) -> None:
+        self.selected: list[Field] = [Field("Id")]
+        self.search: Condition | None = None
+        self.order: tuple[OrderBy | Field | str, ...] = ()
+        self.snapshot: Value | str | None = None
         self.source = "WorkItems"
-        self.mode_type = None
+        self.mode_type: str | None = None
 
-    def select(self, *fields: Field | str):
+    def select(self, *fields: Field | str) -> "Wiql":
         """The fields to select
 
         Returns:
@@ -282,11 +287,11 @@ class Wiql:
         self.selected = [f if isinstance(f, Field) else Field(f) for f in fields]
         return self
 
-    def where(self, expression: Compare | And | Or):
+    def where(self, expression: Condition) -> "Wiql":
         """Search criteria
 
         Args:
-            expression (Expression|Compare): An expression of what to search for.
+            expression (Condition): An expression of what to search for.
 
         Returns:
             Builder: self for chaining calls
@@ -294,19 +299,19 @@ class Wiql:
         self.search = expression
         return self
 
-    def from_source(self, source: str):
+    def from_source(self, source: str) -> "Wiql":
         """Sets the FROM field"""
         self.source = source
         return self
 
-    def mode(self, results_mode: str):
+    def mode(self, results_mode: str | None) -> "Wiql":
         """Sets the mode for link queries
         results_mode may be one of: MustContain, MayContain, DoesNotContain, Recursive, None
         """
         self.mode_type = results_mode
         return self
 
-    def order_by(self, *orders):
+    def order_by(self, *orders: OrderBy | Field | str) -> "Wiql":
         """Set the fields to order the results by
 
         Returns:
@@ -315,7 +320,7 @@ class Wiql:
         self.order = orders
         return self
 
-    def asof(self, stamp: Value | date | datetime | str):
+    def asof(self, stamp: Value | date | datetime | str) -> "Wiql":
         """Set the view of the data
 
         Args:

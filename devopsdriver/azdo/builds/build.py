@@ -9,7 +9,7 @@ from azure.devops.v7_1.build.models import TimelineRecord
 from devopsdriver.azdo import AzureObject
 
 
-class Build(AzureObject):  # pylint: disable=too-few-public-methods
+class Build(AzureObject[AzureBuild]):  # pylint: disable=too-few-public-methods
     """Azure Build"""
 
     def __init__(self, client: BuildClient, build: AzureBuild):
@@ -17,12 +17,12 @@ class Build(AzureObject):  # pylint: disable=too-few-public-methods
         self.build = build
         super().__init__(build)
 
-    class Step(AzureObject):  # pylint: disable=too-few-public-methods
+    class Step(AzureObject[TimelineRecord]):  # pylint: disable=too-few-public-methods
         """Azure Build Step (job, task, step)"""
 
         def __init__(self, entry: TimelineRecord):
-            self.children = []
-            self.log_contents: str = None
+            self.children: list[Build.Step] = []
+            self.log_contents: str | None = None
             super().__init__(entry)
 
         def all_logs(self) -> list[str]:
@@ -38,8 +38,13 @@ class Build(AzureObject):  # pylint: disable=too-few-public-methods
 
             return logs
 
+    def __project_name(self) -> str:
+        assert self.build.project is not None, "build has no project"
+        name: str = self.build.project.name
+        return name
+
     def __add_steps_and_logs(self, entry: Step, to_process: list[Step]) -> Step:
-        project = self.build.project.name
+        project = self.__project_name()
         build_id = self.build.id
 
         if entry.log:
@@ -61,14 +66,14 @@ class Build(AzureObject):  # pylint: disable=too-few-public-methods
         Returns:
             Step: The root element of the log hierarchy
         """
-        project = self.build.project.name
+        project = self.__project_name()
         build_id = self.build.id
         steps = [
             Build.Step(r)
             for r in self.client.get_build_timeline(project, build_id).records
         ]
-        root = [s for s in steps if not s.parent_id]
-        assert len(root) == 1, root
-        root = root[0]
+        roots = [s for s in steps if not s.parent_id]
+        assert len(roots) == 1, roots
+        root = roots[0]
         steps.remove(root)
         return self.__add_steps_and_logs(root, steps)

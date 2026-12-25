@@ -12,7 +12,7 @@ from devopsdriver.azdo import AzureObject
 from .log import Log
 
 
-class Run(AzureObject):  # pylint: disable=too-few-public-methods
+class Run(AzureObject[AzureRun]):  # pylint: disable=too-few-public-methods
     """Run fields:
     id (1)
     name ("20240325.1")
@@ -34,7 +34,7 @@ class Run(AzureObject):  # pylint: disable=too-few-public-methods
         self.pipeline = pipeline
         super().__init__(run)
 
-    def get_logs(self):
+    def get_logs(self) -> list[Log]:
         """Get Logs for the run"""
         return [
             Log(l)

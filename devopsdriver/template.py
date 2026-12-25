@@ -4,6 +4,7 @@
 """Module Doc"""
 
 from os.path import dirname, basename, splitext
+from typing import Any
 
 from mako.lookup import TemplateLookup
 from jinja2 import Environment, FileSystemLoader
@@ -12,7 +13,7 @@ from jinja2 import Environment, FileSystemLoader
 class Template:  # pylint: disable=too-few-public-methods
     """Render template files using Mako or Jinja2."""
 
-    def __init__(self, file: str, *search_dirs, extension=None):
+    def __init__(self, file: str, *search_dirs: str, extension: str | None = None):
         self.template = file
         self.extension = extension
         directories = [dirname(file), *search_dirs]
@@ -25,7 +26,7 @@ class Template:  # pylint: disable=too-few-public-methods
             loader=FileSystemLoader(directories),
         )
 
-    def render(self, **args) -> str:
+    def render(self, **args: Any) -> str:
         """Given a set of arguments, render the template.
 
         Args:
