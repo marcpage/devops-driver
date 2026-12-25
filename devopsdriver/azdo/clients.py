@@ -7,6 +7,9 @@ API Documented here:
 https://github.com/microsoft/azure-devops-python-api
 """
 
+from collections.abc import Callable
+from typing import Any
+
 from azure.devops.connection import Connection as AzureConnection
 from msrest.authentication import BasicAuthentication as MSBasicAuthentication
 
@@ -24,26 +27,31 @@ class Azure:  # pylint: disable=too-few-public-methods,too-many-instance-attribu
     """A connection to Azure clients"""
 
     class _Client:
-        def __init__(self, client):
+        def __init__(self, client: Any):
             self.client = client
 
     def __init__(
-        self, settings: Settings = None, token: str = None, url: str = None, **clients
+        self,
+        settings: Settings | None = None,
+        token: str | None = None,
+        url: str | None = None,
+        **clients: bool,
     ):
-        settings = (
-            Settings(__file__).key("secrets")
-            if settings is None and token is None and url is None
-            else settings
-        )
-        assert (token or "azure.token" in settings) and (
-            url or "azure.url" in settings
-        ), "azure.token and azure.url not found in:\n" + "\n".join(
-            settings.search_files
-        )
-        url = settings["azure.url"] if url is None else url
-        token = settings["azure.token"] if token is None else token
+        if not token or not url:
+            settings = (
+                Settings(__file__).key("secrets") if settings is None else settings
+            )
+            assert (token or "azure.token" in settings) and (
+                url or "azure.url" in settings
+            ), "azure.token and azure.url not found in:\n" + "\n".join(
+                settings.search_files
+            )
+            url = settings["azure.url"] if url is None else url
+            token = settings["azure.token"] if token is None else token
+            assert token is not None and url is not None, "azure token or url is null"
+
         self.connection = CONNECTION(base_url=url, creds=AUTHENTICATION("", token))
-        client_calls = {
+        client_calls: dict[str, Callable[[], Any]] = {
             "workitem": self.connection.clients_v7_1.get_work_item_tracking_client,
             "pipeline": self.connection.clients_v7_1.get_pipelines_client,
             "task": self.connection.clients_v7_1.get_task_agent_client,
@@ -65,7 +73,9 @@ class Azure:  # pylint: disable=too-few-public-methods,too-many-instance-attribu
         self.graph = Azure._Client(Azure.__client("graph", clients, client_calls))
 
     @staticmethod
-    def __client(name: str, clients: dict, calls: dict) -> any:
+    def __client(
+        name: str, clients: dict[str, bool], calls: dict[str, Callable[[], Any]]
+    ) -> Any:
         if clients and not clients.get(name, False):
             return None
 

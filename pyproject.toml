@@ -47,7 +47,7 @@ settings = "devopsdriver.manage_settings:main"
 include = ["devopsdriver*"]
 
 [project.optional-dependencies]
-dev = ["black>=24.3.0", "pylint>=3.1.0"]
+dev = ["black>=24.3.0", "pylint>=3.1.0", "mypy>=1.11.0", "types-PyYAML>=6.0.12"]
 test = ["pytest>=8.1.1", "coverage>=7.4.4"]
 doc = []
 
@@ -60,6 +60,15 @@ Changelog = "https://github.com/marcpage/devops-driver/releases"
 
 [tool.setuptools.dynamic]
 version = { attr = "devopsdriver.__version__" }
+
+[tool.mypy]
+files = ["devopsdriver"]
+python_version = "3.10"
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["azure.*", "mako.*"] # published without type information
+ignore_missing_imports = true
 
 [build-system]
 requires = ["setuptools >= 69.2"]

@@ -3,7 +3,6 @@
 
 """test azure client logic"""
 
-
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from os.path import join
@@ -140,6 +139,26 @@ def test_load_settings() -> None:
         ), azure.workitem.client
 
 
+def test_partial_arguments_load_settings() -> None:
+    """test that whichever of token or url is not passed comes from settings"""
+    with TemporaryDirectory() as working_dir:
+        setup_settings(os="Linux", shared="test", Linux=working_dir)
+        write(
+            join(working_dir, "test.yml"),
+            azure={"token": "token", "url": "https://url.com/project"},
+        )
+        clients.CONNECTION = MockConnection
+        clients.AUTHENTICATION = lambda a, b: SimpleNamespace(empty=a, token=b)
+
+        azure = Azure(token="my token")
+        assert azure.connection.creds.token == "my token", azure.connection.creds
+        assert azure.connection.base_url == "https://url.com/project"
+
+        azure = Azure(url="https://my.com/project")
+        assert azure.connection.creds.token == "token", azure.connection.creds
+        assert azure.connection.base_url == "https://my.com/project"
+
+
 def test_not_all_clients() -> None:
     """test the basic calling"""
     clients.CONNECTION = MockConnection
@@ -168,6 +187,7 @@ def test_unsupported_client() -> None:
 if __name__ == "__main__":
     test_unsupported_client()
     test_not_all_clients()
+    test_partial_arguments_load_settings()
     test_load_settings()
     test_mixed_settings()
     test_settings()

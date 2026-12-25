@@ -18,13 +18,13 @@ class Client:  # pylint: disable=too-few-public-methods
     def list(  # pylint: disable=too-many-positional-arguments,too-many-arguments
         self,
         project: str,
-        pipelines: list[int] = None,
-        start: datetime = None,
-        end: datetime = None,
-        status: str = None,
-        result: str = None,
-        properties: list[str] = None,
-        branch: str = None,
+        pipelines: list[int] | None = None,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        status: str | None = None,
+        result: str | None = None,
+        properties: list[str] | None = None,
+        branch: str | None = None,
     ) -> list[Build]:
         """Get the list of builds
 

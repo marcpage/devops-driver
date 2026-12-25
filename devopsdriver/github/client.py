@@ -2,6 +2,8 @@
 
 """Manages GitHub connection"""
 
+from types import TracebackType
+
 from github import Github as Github_connection, Auth
 
 from devopsdriver.settings import Settings
@@ -21,6 +23,11 @@ class Github:
         )
         return self.connection
 
-    def __exit__(self, exception_type, exception_value, exception_traceback):
+    def __exit__(
+        self,
+        exception_type: type[BaseException] | None,
+        exception_value: BaseException | None,
+        exception_traceback: TracebackType | None,
+    ) -> None:
         if self.connection is not None:
             self.connection.close()

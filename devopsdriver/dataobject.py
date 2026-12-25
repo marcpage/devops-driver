@@ -14,7 +14,7 @@ T = TypeVar("T")
 class DataObject:  # pylint: disable=too-few-public-methods
     """dict like object with fuzzy field matching"""
 
-    def __init__(self, data: dict):
+    def __init__(self, data: dict[str, Any]):
         self.data = data
 
     def _matches_field(self, name: str, field: str) -> bool:
@@ -41,7 +41,7 @@ class DataObject:  # pylint: disable=too-few-public-methods
 
         return data
 
-    def _get_field(self, name: str, data: dict) -> Any:
+    def _get_field(self, name: str, data: dict[str, Any]) -> Any:
         assert name and data, f"name = {name} data = {data}"
         found = [f for f in data if self._matches_field(name, f)]
         assert len(found) in {0, 1}, found
@@ -94,10 +94,10 @@ class DataObject:  # pylint: disable=too-few-public-methods
         """Convert DataObject into a dataclass instance using metadata."""
         assert is_dataclass(cls), f"{cls} must be a dataclass"
 
-        kwargs = {}
+        kwargs: dict[str, Any] = {}
 
         for field in fields(cls):
-            meta = field.metadata or {}
+            meta = field.metadata
             value = None
             found = False
 
@@ -110,8 +110,8 @@ class DataObject:  # pylint: disable=too-few-public-methods
                     value = meta["default"]
                 elif field.default is not MISSING:
                     value = field.default
-                elif field.default_factory is not MISSING:  # type: ignore
-                    value = field.default_factory()  # type: ignore
+                elif field.default_factory is not MISSING:
+                    value = field.default_factory()
                 else:
                     value = None
 
@@ -120,7 +120,9 @@ class DataObject:  # pylint: disable=too-few-public-methods
 
         return cls(**kwargs)
 
-    def _convert_value(self, typ, value):  # pylint: disable=too-many-return-statements
+    def _convert_value(  # pylint: disable=too-many-return-statements
+        self, typ: Any, value: Any
+    ) -> Any:
         """Recursively convert values into dataclasses if needed."""
         if value is None:
             return None
@@ -128,7 +130,7 @@ class DataObject:  # pylint: disable=too-few-public-methods
         origin = get_origin(typ)
 
         if origin is None:  # Handle Optional[T] (Union[T, None])
-            if is_dataclass(typ) and isinstance(value, dict):
+            if isinstance(typ, type) and is_dataclass(typ) and isinstance(value, dict):
                 return DataObject(value).convert_to(typ)
             return value
 
@@ -189,7 +191,7 @@ class DataObject:  # pylint: disable=too-few-public-methods
             System.Title
         """
         segments = token.split(".")
-        parts = []
+        parts: list[str] = []
 
         while segments[-1] in ("first", "last", "int") or segments[-1].startswith(
             "split"
@@ -258,7 +260,7 @@ class DataObject:  # pylint: disable=too-few-public-methods
 
         raise ValueError(f"Cannot apply '{part}' to value: {value}")
 
-    def _filter_list(self, items: list[dict], expression: str) -> list[Any]:
+    def _filter_list(self, items: list[dict[str, Any]], expression: str) -> list[Any]:
         """
         Filters a list using an expression.
 
@@ -281,8 +283,8 @@ class DataObject:  # pylint: disable=too-few-public-methods
 
         return result
 
-    class _Dict(dict):
-        def __init__(self, dataobject, data: dict):
+    class _Dict(dict[str, Any]):
+        def __init__(self, dataobject: "DataObject", data: dict[str, Any]):
             self.dataobject = dataobject
             super().__init__(data)
 
